@@ -20,6 +20,10 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Automatically calculate remaining stock based on selected quantity
+    final int remainingStock =
+        (product.quantity - selectedQuantity).clamp(0, product.quantity);
+
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       clipBehavior: Clip.antiAlias,
@@ -124,21 +128,21 @@ class ProductCard extends StatelessWidget {
 
                     const SizedBox(height: 6),
 
-                    // Stock Quantity Badge
+                    // Stock Quantity Badge (Automatically reduces as quantity increases)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: product.quantity > 0
+                        color: remainingStock > 0
                             ? AppTheme.primaryLight.withValues(alpha: 0.1)
                             : Colors.red.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        'Stock: ${product.quantity}',
+                        'Stock: $remainingStock',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: product.quantity > 0
+                          color: remainingStock > 0
                               ? AppTheme.primary
                               : AppTheme.danger,
                         ),

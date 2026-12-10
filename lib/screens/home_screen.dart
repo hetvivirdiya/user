@@ -60,6 +60,13 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  /// Save reduced stock count permanently in local storage
+  Future<void> _saveProductStock(String productId, int newQuantity) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('stock_$productId', newQuantity);
+  }
+
+  /// Fetch products from live API and apply permanently saved stock overrides
   Future<void> _fetchProducts() async {
     setState(() {
       _isLoading = true;
@@ -68,6 +75,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final products = await ApiService.fetchProducts();
+      final prefs = await SharedPreferences.getInstance();
+
+      // Apply locally persisted reduced stock for each product if available
+      for (var product in products) {
+        final savedStock = prefs.getInt('stock_${product.id}');
+        if (savedStock != null) {
+          product.quantity = savedStock;
+        }
+      }
+
       setState(() {
         _allProducts = products;
         _filteredProducts = products;
@@ -141,6 +158,27 @@ class _HomeScreenState extends State<HomeScreen> {
       quantity: product.selectedQuantity,
     );
 
+    // Calculate new remaining stock
+    final int newStock =
+        (product.quantity - product.selectedQuantity).clamp(0, product.quantity);
+
+    setState(() {
+      product.quantity = newStock;
+      product.selectedQuantity = 1;
+    });
+
+    // Save stock locally
+    _saveProductStock(product.id, newStock);
+
+    // Update stock permanently on live backend API server (update.php)
+    ApiService.updateProductQuantity(
+      id: product.id,
+      newQuantity: newStock,
+      pname: product.pname,
+      dprice: product.dprice,
+      fprice: product.fprice,
+    );
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -163,12 +201,36 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
+    final itemsToBill = List<CartItem>.from(_cartItems);
+
+    // Update stock permanently for all cart items locally & on backend server
+    setState(() {
+      for (var item in itemsToBill) {
+        final int newStock =
+            (item.product.quantity - item.quantity).clamp(0, item.product.quantity);
+        item.product.quantity = newStock;
+        item.product.selectedQuantity = 1;
+
+        _saveProductStock(item.product.id, newStock);
+
+        // Update live API server
+        ApiService.updateProductQuantity(
+          id: item.product.id,
+          newQuantity: newStock,
+          pname: item.product.pname,
+          dprice: item.product.dprice,
+          fprice: item.product.fprice,
+        );
+      }
+      _cartItems.clear();
+    });
+
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => BillScreen(
           user: _currentUser,
-          items: List.from(_cartItems),
+          items: itemsToBill,
         ),
       ),
     );

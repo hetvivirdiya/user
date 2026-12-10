@@ -3,7 +3,7 @@ class ProductModel {
   final String pname;
   final double dprice; // Original Display Price
   final double fprice; // Final Discounted Price
-  final int quantity; // Available Stock Quantity
+  int quantity; // Available Stock Quantity (mutable for dynamic stock reduction)
   final String pimage;
   int selectedQuantity; // User selected quantity for order
 
